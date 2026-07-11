@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Không Gian Vũ Trụ Hoàn Hảo</title>
+    <style>
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; background-color: #000;
+            font-family: Arial, sans-serif;
+        }
+        /* Hộp thoại câu hỏi ban đầu */
+        #quiz-container {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%); z-index: 10;
+            text-align: center; background: rgba(255, 255, 255, 0.1);
+            padding: 40px; border-radius: 15px;
+            backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: opacity 0.8s ease;
+        }
+        #quiz-container h2 { color: #fff; margin-bottom: 30px; font-size: 24px; letter-spacing: 1px; }
+        .btn {
+            background: transparent; color: #fff; border: 2px solid #fff;
+            padding: 12px 35px; font-size: 18px; margin: 0 15px;
+            cursor: pointer; border-radius: 25px; transition: all 0.3s ease;
+        }
+        .btn:hover { background: #fff; color: #000; box-shadow: 0 0 15px #fff; }
+        
+        canvas { display: block; position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <div id="quiz-container">
+        <h2>Bạn đã sẵn sàng chưa?</h2>
+        <button class="btn" onclick="startSpace()">Có</button>
+        <button class="btn" onclick="startSpace()">Yes</button>
+    </div>
+
+    <canvas id="spaceCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('spaceCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let stars = [];
+        let isRunning = false;
+        let globalAlpha = 0; 
+        let angleMercury = 0; // Góc quay Sao Thuỷ
+        let earthPulse = 0;   // Hiệu ứng phát sáng lấp lánh của Trái Đất
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Tạo nền 1000 ngôi sao lấp lánh như Galaxy thực tế
+        function createGalaxyBackground() {
+            for (let i = 0; i < 1000; i++) {
+                stars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: Math.random() * 1.5,
+                    // Tạo chu kỳ lấp lánh ngẫu nhiên cho từng ngôi sao
+                    twinkleSpeed: 0.02 + Math.random() * 0.05,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        function startSpace() {
+            const quiz = document.getElementById('quiz-container');
+            quiz.style.opacity = '0';
+            setTimeout(() => {
+                quiz.style.display = 'none';
+                createGalaxyBackground();
+                isRunning = true;
+                animate();
+            }, 800); // Tối đen trong 0.8s rồi từ từ hiện ra hành tinh
+        }
+
+        // Hàm vẽ Quả Địa Cầu bằng 2D Canvas nghệ thuật
+        function drawEarth(cx, cy, r) {
+            earthPulse += 0.02;
+            let pulseRadius = r + Math.sin(earthPulse) * 4;
+
+            // 1. Lớp hào quang khí quyển phát sáng xung quanh Trái Đất
+            let glow = ctx.createRadialGradient(cx, cy, r - 5, cx, cy, pulseRadius + 15);
+            glow.addColorStop(0, 'rgba(0, 150, 255, 0.4)');
+            glow.addColorStop(0.6, 'rgba(0, 80, 200, 0.15)');
+            glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath(); ctx.arc(cx, cy, pulseRadius + 15, 0, Math.PI * 2); ctx.fill();
+
+            // 2. Đại dương (Nền xanh lục/lam đậm)
+            let ocean = ctx.createRadialGradient(cx - r*0.3, cy - r*0.3, r*0.1, cx, cy, r);
+            ocean.addColorStop(0, '#00a2ff');
+            ocean.addColorStop(0.8, '#0044cc');
+            ocean.addColorStop(1, '#001155');
+            ctx.fillStyle = ocean;
+            ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+
+            // 3. Vẽ mô phỏng các lục địa trên Quả Địa Cầu
+            ctx.fillStyle = 'rgba(40, 180, 100, 0.75)'; // Màu xanh lá cây của đất liền
+            
+            // Lục địa 1
+            ctx.beginPath();
+            ctx.ellipse(cx - r*0.2, cy - r*0.1, r*0.4, r*0.5, Math.PI/6, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Lục địa 2
+            ctx.beginPath();
+            ctx.ellipse(cx + r*0.4, cy + r*0.2, r*0.3, r*0.35, -Math.PI/4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Lục địa nhỏ phía trên
+            ctx.beginPath();
+            ctx.arc(cx + r*0.1, cy - r*0.5, r*0.25, 0, Math.PI*2);
+            ctx.fill();
+
+            // Cắt bóc đất liền thừa ra ngoài viền Trái Đất để giữ khối tròn hoàn hảo
+            ctx.globalCompositeOperation = 'destination-in';
+            ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+            ctx.globalCompositeOperation = 'source-over';
+
+            // 4. Lớp mây trắng mờ bao phủ bên trên bầu khí quyển
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+            ctx.beginPath();
+            ctx.ellipse(cx - r*0.1, cy - r*0.2, r*0.6, r*0.15, -Math.PI/8, 0, Math.PI * 2);
+            ctx.ellipse(cx + r*0.2, cy + r*0.3, r*0.5, r*0.1, -Math.PI/8, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Hàm vẽ Sao Thuỷ (Mercury)
+        function drawMercury(x, y, r) {
+            // Hiệu ứng đổ bóng 3D cho Sao Thuỷ bạc/xám
+            let gradient = ctx.createRadialGradient(x - r*0.3, y - r*0.3, r*0.1, x, y, r);
+            gradient.addColorStop(0, '#e0e0e0'); // Mặt sáng màu xám trắng
+            gradient.addColorStop(0.7, '#888888'); // Thân xám nhạt
+            gradient.addColorStop(1, '#333333'); // Rìa tối
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Vẽ thêm vài vết đốm miệng núi lửa nhỏ trên bề mặt Sao Thuỷ
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+            ctx.beginPath(); ctx.arc(x - r*0.2, y + r*0.2, r*0.2, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(x + r*0.3, y - r*0.1, r*0.15, 0, Math.PI*2); ctx.fill();
+        }
+
+        function animate() {
+            if (!isRunning) return;
+            requestAnimationFrame(animate);
+
+            // Xóa màn hình cũ giữ không gian đen sâu thẳm
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Hiệu ứng mờ ảo từ từ hiện ra tổng thể lúc đầu bấm nút
+            if (globalAlpha < 1) globalAlpha += 0.015;
+            ctx.globalAlpha = globalAlpha;
+
+            let centerX = canvas.width / 2;
+            let centerY = canvas.height / 2;
+
+            // --- 1. VẼ NỀN GALAXY SAO LẤP LÁNH ---
+            for (let i = 0; i < stars.length; i++) {
+                let star = stars[i];
+                star.phase += star.twinkleSpeed;
+                
+                // Tính toán độ lấp lánh (alpha sáng tối liên tục)
+                let alpha = 0.3 + (Math.sin(star.phase) + 1) * 0.35;
+                ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+                
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // --- 2. VẼ QUẢ ĐỊA CẦU TRUNG TÂM ---
+            let earthRadius = Math.min(canvas.width, canvas.height) * 0.16; // Kích thước Trái Đất
+            drawEarth(centerX, centerY, earthRadius);
+
+            // --- 3. VẼ ĐƯỜNG QUỸ ĐẠO MỜ CỦA SAO THUỶ ---
+            let orbitRadius = earthRadius * 2.2; // Khoảng cách vòng quay xung quanh Trái Đất
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, orbitRadius, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // --- 4. VẼ SAO THUỶ QUAY XUNG QUANH ---
+            angleMercury += 0.007; // Tốc độ di chuyển quay vòng của Sao Thuỷ
+            let mercuryX = centerX + Math.cos(angleMercury) * orbitRadius;
+            let mercuryY = centerY + Math.sin(angleMercury) * orbitRadius;
+            let mercuryRadius = earthRadius * 0.35; // Sao Thuỷ nhỏ hơn Trái Đất
+            
+            drawMercury(mercuryX, mercuryY, mercuryRadius);
+        }
+    </script>
+</body>
+</html>
